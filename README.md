@@ -1,5 +1,9 @@
 # Cosmic Arcade
 
+> **No longer maintained (December 2026).** The last image is Fedora 44, built on 27 December 2026. It gets no
+> more updates, including security fixes, so please move to [Fedora COSMIC Atomic](https://fedoraproject.org/cosmic/)
+> or [Bazzite](https://bazzite.gg/). An unfinished move to Fedora 45 is on the `fedora-45` branch.
+
 A gaming-focused image combining [Fedora COSMIC Atomic](https://fedoraproject.org/cosmic/) with userspace patches borrowed from [Bazzite](https://bazzite.gg/). Stock Fedora kernel; gaming stack added on top.
 
 ## What's Included
