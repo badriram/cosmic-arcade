@@ -3,7 +3,7 @@
 # Fedora COSMIC base + bazzite userspace patches (audio/bluetooth/Xwayland from
 # ublue-os COPRs) + gaming stack + mesa-freeworld. Stock Fedora kernel.
 
-ARG FEDORA_VERSION="${FEDORA_VERSION:-44}"
+ARG FEDORA_VERSION="${FEDORA_VERSION:-45}"
 ARG BASE_IMAGE="quay.io/fedora-ostree-desktops/cosmic-atomic:${FEDORA_VERSION}"
 
 # Build context
@@ -27,7 +27,7 @@ RUN cargo build --release --locked
 # Main image
 FROM ${BASE_IMAGE}
 
-ARG FEDORA_VERSION="${FEDORA_VERSION:-44}"
+ARG FEDORA_VERSION="${FEDORA_VERSION:-45}"
 
 COPY --from=arcade-cli-builder \
     /src/arcade-cli/target/release/arcade-cli \

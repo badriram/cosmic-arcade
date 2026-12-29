@@ -1,6 +1,6 @@
 # Cosmic Arcade - Justfile
 
-export FEDORA_VERSION := "44"
+export FEDORA_VERSION := "45"
 export IMAGE_NAME := "cosmic-arcade"
 
 # Build the image locally

@@ -2,7 +2,7 @@
 # Cosmic Arcade - Gaming packages and system configuration
 set -ouex pipefail
 
-FEDORA_VERSION="${FEDORA_VERSION:-44}"
+FEDORA_VERSION="${FEDORA_VERSION:-45}"
 
 # ============================================================================
 # REPOSITORIES
@@ -41,7 +41,8 @@ dnf5 -y config-manager addrepo --from-repofile=https://pkgs.tailscale.com/stable
 
 # Set repo priorities
 dnf5 -y config-manager setopt "*bazzite*".priority=1
-dnf5 -y config-manager setopt "*terra*".priority=3 "*terra*".exclude="steam"
+# terra-glfw is 64-bit only and conflicts with the 32-bit glfw that mangohud.i686 needs.
+dnf5 -y config-manager setopt "*terra*".priority=3 "*terra*".exclude="steam terra-glfw*"
 # Keep Fedora/bazzite as the source for core mesa, but let mesa-va-drivers-freeworld
 # come through from rpmfusion — Fedora's stock mesa-va-drivers is a stub without
 # patent codec support.
@@ -61,23 +62,40 @@ dnf5 -y swap --repo=copr:copr.fedorainfracloud.org:ublue-os:bazzite-multilib pip
 dnf5 -y swap --repo=copr:copr.fedorainfracloud.org:ublue-os:bazzite-multilib bluez bluez || true
 dnf5 -y swap --repo=copr:copr.fedorainfracloud.org:ublue-os:bazzite-multilib xorg-x11-server-Xwayland xorg-x11-server-Xwayland || true
 
-# TODO(f44): ublue-os/bazzite-multilib has no f44 pipewire build yet (only f43).
-# Accept Fedora's stock pipewire on f44 until the COPR catches up. Drop this
-# exception once `pipewire` appears on the fedora-44-x86_64 chroot at
+# TODO(f45): ublue-os/bazzite-multilib has no f45 pipewire build yet (only f43).
+# Accept Fedora's stock pipewire on f45 until the COPR catches up. Drop this
+# exception once `pipewire` appears on the fedora-45-x86_64 chroot at
 # https://copr.fedorainfracloud.org/coprs/ublue-os/bazzite-multilib/
+# Same for Xwayland: the COPR's f45 build still needs OpenSSL 3 (libcrypto.so.3),
+# which f45 no longer ships by default. Drop it once they rebuild.
 for pkg in wireplumber pipewire bluez xorg-x11-server-Xwayland; do
     from_repo=$(dnf5 repoquery --installed --qf '%{from_repo}' "${pkg}" 2>/dev/null | head -1)
     if [[ "${from_repo}" == *bazzite* ]]; then
         echo "✓ ${pkg} from ${from_repo}"
         continue
     fi
-    if [[ "${pkg}" == "pipewire" && "${FEDORA_VERSION}" == "44" ]]; then
-        echo "⚠ ${pkg} from '${from_repo}' (no f44 bazzite build yet — accepting Fedora stock)"
+    if [[ "${FEDORA_VERSION}" == "45" && ( "${pkg}" == "pipewire" || "${pkg}" == "xorg-x11-server-Xwayland" ) ]]; then
+        echo "⚠ ${pkg} from '${from_repo}' (no usable f45 bazzite build yet — accepting Fedora stock)"
         continue
     fi
     echo "FATAL: ${pkg} installed from '${from_repo}', expected a *bazzite* COPR" >&2
     exit 1
 done
+
+# mesa-va-drivers-freeworld needs exactly its own version of mesa. rpmfusion often
+# releases a new one while Fedora's mesa is still in updates-testing, which used to
+# break the build for days. When it is ahead, take mesa (and only mesa) from there.
+mesa_installed=$(rpm -q --qf '%{VERSION}\n' mesa-filesystem.x86_64)
+mesa_wanted=$(dnf5 -q repoquery --enable-repo="*rpmfusion*" --latest-limit=1 --qf '%{version}\n' \
+    mesa-va-drivers-freeworld.x86_64 | tail -1)
+if [[ -n "${mesa_wanted}" && "${mesa_wanted}" != "${mesa_installed}" &&
+      "$(printf '%s\n' "${mesa_installed}" "${mesa_wanted}" | sort -V | tail -1)" == "${mesa_wanted}" ]]; then
+    echo "⚠ mesa ${mesa_installed} is older than freeworld ${mesa_wanted} — using updates-testing for mesa"
+    # Stays on for the i686 mesa that Steam pulls in later; turned off in CLEANUP.
+    dnf5 -y config-manager setopt updates-testing.enabled=1 "updates-testing.includepkgs=mesa*"
+    # --from-repo: negativo17 has its own mesa, with an epoch that always looks newer.
+    dnf5 -y upgrade --from-repo=updates-testing 'mesa*'
+fi
 
 # Lock patched packages
 dnf5 versionlock add \
@@ -98,13 +116,13 @@ dnf5 -y install --enable-repo="*rpmfusion*" \
 # ============================================================================
 
 # Core gaming
-# TODO(f44): gamescope on f44 comes from Fedora as a single package, x86_64 only
+# TODO(f45): gamescope on f45 comes from Fedora as a single package, x86_64 only
 # (Koji builds gamescope.i686 but Fedora doesn't tag it for multilib release;
 # 32-bit gamescope libs aren't needed for normal Steam/Proton use anyway —
 # gamescope runs as the x86_64 parent compositor, 32-bit games run as Wine/Proton
 # clients inside it). No gamescope-libs subpackage split on Fedora; no
-# gamescope-shaders for f44 — gamescope JITs shaders at runtime instead.
-# When ublue-os/bazzite-multilib publishes a successful f44 gamescope build,
+# gamescope-shaders for f45 — gamescope JITs shaders at runtime instead.
+# When ublue-os/bazzite-multilib publishes a successful f45 gamescope build,
 # revisit (their current builds are failing across all chroots).
 dnf5 -y install \
     steam \
@@ -113,9 +131,9 @@ dnf5 -y install \
     umu-launcher
 
 # Overlays and capture
-# TODO(f44): libobs_*capture.i686 not built for f44 in ublue-os/obs-vkcapture
+# TODO(f45): libobs_*capture.i686 not built for f45 in ublue-os/obs-vkcapture
 # COPR. Only relevant for capturing from 32-bit games (rare on modern Proton).
-# Revisit when the COPR ships multilib for f44.
+# Revisit when the COPR ships multilib for f45.
 dnf5 -y install \
     mangohud.x86_64 \
     mangohud.i686 \
@@ -222,6 +240,8 @@ do
     dnf5 -y copr disable $copr
 done
 
+dnf5 -y config-manager setopt updates-testing.enabled=0
+dnf5 -y config-manager unsetopt updates-testing.includepkgs || true
 sed -i 's@enabled=1@enabled=0@g' /etc/yum.repos.d/fedora-steam.repo 2>/dev/null || true
 sed -i 's@enabled=1@enabled=0@g' /etc/yum.repos.d/negativo17-fedora-multimedia.repo 2>/dev/null || true
 sed -i 's@enabled=1@enabled=0@g' /etc/yum.repos.d/terra*.repo 2>/dev/null || true

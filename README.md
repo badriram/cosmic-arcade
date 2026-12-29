@@ -5,8 +5,9 @@ A gaming-focused image combining [Fedora COSMIC Atomic](https://fedoraproject.or
 ## What's Included
 
 **Patched userspace (from ublue-os/bazzite COPRs):**
-- Pipewire (f43 only — falls back to Fedora stock on f44 until upstream catches up)
-- Wireplumber, Bluez, Xwayland
+- Pipewire (Fedora stock on f45 — Bazzite has only published a patched build for f43)
+- Wireplumber, Bluez
+- Xwayland (Fedora stock on f45 until Bazzite rebuilds theirs against its OpenSSL)
 
 **Gaming stack:**
 - Steam, Lutris, Gamescope, umu-launcher
@@ -31,14 +32,14 @@ A gaming-focused image combining [Fedora COSMIC Atomic](https://fedoraproject.or
 just build
 
 # Or with podman directly
-podman build -t cosmic-arcade:44 .
+podman build -t cosmic-arcade:45 .
 ```
 
 ## Installation
 
 ```bash
 # From local build
-rpm-ostree rebase ostree-unverified-image:containers-storage:localhost/cosmic-arcade:44
+rpm-ostree rebase ostree-unverified-image:containers-storage:localhost/cosmic-arcade:45
 
 # From GitHub Container Registry
 rpm-ostree rebase ostree-unverified-image:docker://ghcr.io/badriram/cosmic-arcade:latest
